@@ -381,7 +381,7 @@ namespace Progrimage
         private IEnumerator<bool> ContinueStrokeEnum(double2 pos)
         {
             if (_points.Count != 0 &&
-                (_brushState.IsPencil && (int2)pos == (int2)_lastPointDrawnPos) ||
+                (_brushState.IsPencil && Math2.Floor(pos) == Math2.Floor(_lastPointDrawnPos)) ||
                 (!_brushState.IsPencil && _points[_points.Count - 1].DistanceSqr(pos) < _brushStep * _brushStep))
             {
 				// Too close to last point
@@ -433,7 +433,7 @@ namespace Progrimage
             {
                 // Draw single point
                 double2 point = _points[0];
-                if (_brushState.IsPencil) point = (int2)point;
+                if (_brushState.IsPencil) point = Math2.Floor(point);
                 DrawBrushAsSinglePoint(point - brushHalfSize);
                 _wasSinglePoint = true;
 				_queuedJobs--;
@@ -456,8 +456,8 @@ namespace Progrimage
                 // Draw as pencil
                 for (; _lastPointDrawn + 1 < _points.Count; _lastPointDrawn++)
                 {
-                    int2 last = (int2)_points[_lastPointDrawn];
-                    int2 next = (int2)_points[_lastPointDrawn + 1];
+                    int2 last = Math2.Floor(_points[_lastPointDrawn]);
+                    int2 next = Math2.Floor(_points[_lastPointDrawn + 1]);
 
                     bool skipFirst = _lastPointDrawn != 0;
                     if (last.X == next.X)
@@ -669,7 +669,7 @@ namespace Progrimage
 
         private void DrawBrushAt(double2 pos)
         {
-            int2 ipos = Math2.Round(pos);
+            int2 ipos = Math2.Floor(pos + 0.5);
             double2 posFrac = ipos - pos;
             ipos -= _maskMinBound;
 			double xAdd = posFrac.X - ipos.X;
@@ -692,7 +692,7 @@ namespace Progrimage
 
         private void DrawBrushAsSinglePoint(double2 pos)
         {
-			int2 ipos = Math2.Round(pos);
+			int2 ipos = Math2.Floor(pos + 0.5);
 			double2 posFrac = ipos - pos;
 			ipos -= _maskMinBound;
             double xAdd = posFrac.X - ipos.X;
@@ -719,7 +719,8 @@ namespace Progrimage
             {
                 int ix = (int)x;
                 int iy = (int)y;
-                if (ix < 0 || iy < 0 || ix >= _brushSize.X || iy >= _brushSize.Y) return 0;
+                if (ix < 0 || iy < 0 || ix >= _brushSize.X || iy >= _brushSize.Y)
+                    return 0;
                 return _brushTexture[ix + iy * _brushSize.X];
             }
 

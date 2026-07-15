@@ -46,7 +46,7 @@ namespace Progrimage.Utils
         /// </summary>
         /// <param name="pos">Screen position</param>
         /// <returns>Canvas position</returns>
-        public static int2 ScreenToCanvas(int2 pos) => (int2)((pos - MainWindow.CanvasOriginDouble) / Program.ActiveInstance.Zoom);
+        public static int2 ScreenToCanvas(int2 pos) => Math2.Floor((pos - MainWindow.CanvasOriginDouble) / Program.ActiveInstance.Zoom);
         public static double2 ScreenToCanvasDouble(int2 pos) => (pos - MainWindow.CanvasOriginDouble) / Program.ActiveInstance.Zoom;
 
         /// <summary>
@@ -63,7 +63,7 @@ namespace Progrimage.Utils
         /// </summary>
         /// <param name="pos">Canvas position</param>
         /// <returns>Rendered position</returns>
-        public static int2 CanvasToRender(double2 pos) => (int2)((pos - Program.ActiveInstance.RT_pixMin) * Program.ActiveInstance.Zoom);
+        public static int2 CanvasToRender(double2 pos) => Math2.Floor((pos - Program.ActiveInstance.RT_pixMin) * Program.ActiveInstance.Zoom);
 
 		public static double2 CanvasToRenderDouble(double2 pos) => (pos - Program.ActiveInstance.RT_pixMin) * Program.ActiveInstance.Zoom;
 
