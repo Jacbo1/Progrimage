@@ -1,6 +1,6 @@
 ﻿using ImageSharpExtensions;
 using Jacbo.Math2;
-using LimParallel;
+using includes;
 using NLua;
 using Progrimage.DrawingShapes;
 using SixLabors.ImageSharp.Advanced;

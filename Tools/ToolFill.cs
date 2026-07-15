@@ -1,7 +1,7 @@
 ﻿using ImageSharpExtensions;
 using ImGuiNET;
 using Jacbo.Math2;
-using LimParallel;
+using includes;
 using Progrimage.CoroutineUtils;
 using Progrimage.ImGuiComponents;
 using Progrimage.Undo;
@@ -28,7 +28,7 @@ namespace Progrimage.Tools
 			UpDown
 		}
 
-		private struct FillLine(int x, int y, int width, bool isMovingDown, int parentWidth = -1)
+		private struct FillLine(int x, int y, int width, bool isMovingDown)
         {
 			public int X = x;
 			public int Y = y;
@@ -183,7 +183,8 @@ namespace Progrimage.Tools
 			if (source.Image == null || sampleImage.Image == null) yield break;
 
 			int2 sourceOffset = sampleImage.X - source.X;
-			double threshold = 260100.0 * _threshold * _threshold;
+			const double THRESHOLD_COEFF = 255 * 255 * 4;
+			double threshold = THRESHOLD_COEFF * _threshold * _threshold;
 			Argb32 color = Color.ToPixel<Argb32>();
 			byte iAlpha = (byte)(byte.MaxValue - color.A);
 
@@ -344,7 +345,7 @@ namespace Progrimage.Tools
 			// Push first lines
 			Stack<FillLine> lines = new();
 			CreateLines(sampleRow, srcRow, startingPos.X, startingPos.Y, -1, false);
-			FillLine line, newLine;
+			FillLine line;
 			for (int i = 0; i < createdLines.Count; i++)
 			{
 				line = createdLines[i];
