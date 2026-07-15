@@ -40,7 +40,7 @@ vector4 = {
 		local H
 		if delta == 0 then H = 0
 		elseif r == V then H = 60 * ((g - b) / delta % 6)
-		elseif g == V then H = 60 * (2 + b - r) / delta
+		elseif g == V then H = 60 * (2 + (b - r) / delta)
 		else H = 60 * (4 + (r - g) / delta) end
 
 		local S = V == 0 and 0 or delta / V
@@ -50,17 +50,18 @@ vector4 = {
 
 	hsvToRgb = function(vec)
 		local c = vec[3] * vec[2]
-		local x = math.clamp(255 * (vec[3] - c + c * (1 - math.abs((vec[1] / 60 % 2) - 1))), 0, 255)
-		local n = math.clamp((vec[3] - c) * 255, 0, 255)
-		c = math.clamp(vec[3] * 255, 0, 255)
-		local i = math.floor(vec[1] / 60)
+		local x = c * (1 - math.abs((vec[1] / 60 % 2) - 1))
+		local i = math.floor((vec[1] % 360) / 60)
 
-		if i == 0 then return vec4(c, x, n, vec[4]) end
-		if i == 1 then return vec4(x, c, n, vec[4]) end
-		if i == 2 then return vec4(n, c, x, vec[4]) end
-		if i == 3 then return vec4(n, x, c, vec[4]) end
-		if i == 4 then return vec4(x, n, c, vec[4]) end
-		return vec4(c, n, x, vec[4])
+		local rgb
+		if i == 0 then rgb = vec3(c, x, 0)
+		elseif i == 1 then rgb = vec3(x, c, 0)
+		elseif i == 2 then rgb = vec3(0, c, x)
+		elseif i == 3 then rgb = vec3(0, x, c)
+		elseif i == 4 then rgb = vec3(x, 0, c)
+		else rgb = vec3(c, 0, x) end
+		rgb = 255 * (vec[3] - c + rgb)
+		return vec4(rgb[1], rgb[2], rgb[3], vec[4])
 	end,
 
 	rgbToHsl = function(vec)
@@ -74,8 +75,8 @@ vector4 = {
 
 		local H
 		if delta == 0 then H = 0
-		elseif r == V then H = 60 * ((g - b) / delta % 6)
-		elseif g == V then H = 60 * (2 + b - r) / delta
+		elseif r == max then H = 60 * ((g - b) / delta % 6)
+		elseif g == max then H = 60 * (2 + (b - r) / delta)
 		else H = 60 * (4 + (r - g) / delta) end
 
 		local L = (max + min) / 2
@@ -91,12 +92,15 @@ vector4 = {
 		c = math.clamp((vec[3] + c * 0.5) * 255, 0, 255)
 		local i = math.floor(vec[1] / 60)
 
-		if i == 0 then return vec4(c, x, n, vec[4]) end
-		if i == 1 then return vec4(x, c, n, vec[4]) end
-		if i == 2 then return vec4(n, c, x, vec[4]) end
-		if i == 3 then return vec4(n, x, c, vec[4]) end
-		if i == 4 then return vec4(x, n, c, vec[4]) end
-		return vec4(c, n, x, vec[4])
+		local rgb
+		if i == 0 then rgb = vec3(c, x, 0)
+		elseif i == 1 then rgb = vec3(x, c, 0)
+		elseif i == 2 then rgb = vec3(0, c, x)
+		elseif i == 3 then rgb = vec3(0, x, c)
+		elseif i == 4 then rgb = vec3(x, 0, c)
+		else rgb = vec3(c, 0, x) end
+		rgb = 255 * (vec[3] - c * 0.5 + rgb)
+		return vec4(rgb[1], rgb[2], rgb[3], vec[4])
 	end,
 
 	blendColor = function(src, over)
