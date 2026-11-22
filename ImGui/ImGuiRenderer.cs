@@ -347,32 +347,47 @@ namespace Progrimage
                         if (Clipboard.ContainsImage())
                         {
                             // Paste image in
-                            IDataObject data = Clipboard.GetDataObject();
-                            string[] formats = data.GetFormats();
-                            Image<Argb32> img;
-                            if (formats.Contains("PNG")) img = Image.Load<Argb32>((MemoryStream)data.GetData("PNG"));
-                            else
+                            IDataObject? data = Clipboard.GetDataObject();
+                            if (data != null)
                             {
-                                // Have to clone the image for some reason or else it will get a memory access violation at some point
-                                Bitmap temp = (Bitmap)Clipboard.GetImage();
-                                using Bitmap src = (Bitmap)temp.Clone();
-                                temp.Dispose();
-                                img = Util.BitmapToImage(src);
-                            }
+                                string[] formats = data.GetFormats();
+                                Image<Argb32> img;
+                                if (formats.Contains("PNG")) img = Image.Load<Argb32>((MemoryStream)data.GetData("PNG"));
+                                else
+                                {
+                                    // Have to clone the image for some reason or else it will get a memory access violation at some point
+                                    Bitmap temp = (Bitmap)Clipboard.GetImage();
+                                    using Bitmap src = (Bitmap)temp.Clone();
+                                    temp.Dispose();
+                                    img = Util.BitmapToImage(src);
+                                }
 
-                            Program.ActiveInstance.CreateLayer(img);
+                                Program.ActiveInstance.CreateLayer(img);
+                            }
                         }
                         else
                         {
                             try
                             {
                                 string text = Clipboard.GetText();
-                                HttpClient request = new();
-								HttpResponseMessage response = request.GetAsync(text).GetAwaiter().GetResult();
-								response.EnsureSuccessStatusCode();
-								using Stream stream = response.Content.ReadAsStream();
-								var img = Image.Load<Argb32>(stream);
-								Program.ActiveInstance.CreateLayer(img);
+                                if (Util.IsUrl(text))
+                                {
+									HttpClient request = new();
+									HttpResponseMessage response = request.GetAsync(text).GetAwaiter().GetResult();
+									response.EnsureSuccessStatusCode();
+									using Stream stream = response.Content.ReadAsStream();
+									var img = Image.Load<Argb32>(stream);
+									Program.ActiveInstance.CreateLayer(img);
+								}
+                                else
+                                {
+                                    string file = Util.ExtractURLFilePath(text);
+                                    if (File.Exists(file))
+                                    {
+										var img = Image.Load<Argb32>(file);
+										Program.ActiveInstance.CreateLayer(img);
+									}
+                                }
 							}
                             catch { }
                         }
