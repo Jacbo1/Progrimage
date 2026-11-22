@@ -384,8 +384,16 @@ namespace Progrimage
                                     string file = Util.ExtractURLFilePath(text);
                                     if (File.Exists(file))
                                     {
-										var img = Image.Load<Argb32>(file);
-										Program.ActiveInstance.CreateLayer(img);
+										MainWindow.Self.FileDrop(file);
+									}
+
+                                    if (Directory.Exists(file))
+                                    {
+										var files = Directory.GetFiles(file, "*", SearchOption.AllDirectories);
+                                        foreach (var subfile in files)
+                                        {
+                                            MainWindow.Self.FileDrop(subfile);
+                                        }
 									}
                                 }
 							}
@@ -394,7 +402,23 @@ namespace Progrimage
 
                         if (Clipboard.ContainsFileDropList())
                         {
-                            foreach (string file in Clipboard.GetFileDropList())
+                            var files = Clipboard.GetFileDropList().Cast<string>().SelectMany(file =>
+                            {
+                                IEnumerable<string>? list = null;
+                                if (File.Exists(file))
+                                    list = [file];
+
+                                if (Directory.Exists(file))
+                                {
+                                    var subfiles = Directory.GetFiles(file, "*", SearchOption.AllDirectories);
+                                    if (list == null) list = subfiles;
+                                    else list = list.Concat(subfiles);
+                                }
+
+                                return list ?? [];
+                            });
+
+							foreach (string file in files)
                             {
                                 MainWindow.Self.FileDrop(file);
                             }
