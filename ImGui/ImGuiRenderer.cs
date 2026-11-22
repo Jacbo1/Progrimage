@@ -231,6 +231,7 @@ namespace Progrimage
                         Program.ActiveInstance.ActiveTool.EnterPressed();
                         break;
                     case Keys.H:
+                        if (Program.ActiveInstance?.ActiveTool is ToolText t2 && t2.CompText is not null) break;
                         if (Program.ActiveInstance?.ActiveLayer?.Image?.Image is not null)
                         {
                             // Flip horizontally
@@ -238,13 +239,13 @@ namespace Progrimage
 							layer.Image.Mutate(op => op.Flip(FlipMode.Horizontal));
                             layer.Changed();
 
-							Action undo = () =>
-                            {
+							void Undo()
+							{
 								layer?.Image.Mutate(op => op.Flip(FlipMode.Horizontal));
 								layer?.Changed();
-							};
+							}
 
-                            UndoManager.AddUndo(new UndoAction(undo, undo));
+							UndoManager.AddUndo(new UndoAction(Undo, Undo));
 						}
                         break;
                     case Keys.A:
@@ -318,19 +319,20 @@ namespace Progrimage
                         if (!Program.IsCtrlPressed)
                         {
                             // Flip vertically
-							if (Program.ActiveInstance?.ActiveLayer?.Image?.Image is not null)
+                            if (Program.ActiveInstance?.ActiveTool is ToolText t3 && t3.CompText is not null) break;
+                            if (Program.ActiveInstance?.ActiveLayer?.Image?.Image is not null)
 							{
 								Layer layer = Program.ActiveInstance!.ActiveLayer!;
 								layer.Image.Mutate(op => op.Flip(FlipMode.Vertical));
 								layer.Changed();
 
-								Action undo = () =>
+								void Undo()
 								{
 									layer?.Image.Mutate(op => op.Flip(FlipMode.Horizontal));
 									layer?.Changed();
-								};
+								}
 
-								UndoManager.AddUndo(new UndoAction(undo, undo));
+								UndoManager.AddUndo(new UndoAction(Undo, Undo));
 							}
                             return;
 						}
