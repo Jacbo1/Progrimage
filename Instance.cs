@@ -468,7 +468,7 @@ namespace Progrimage
             // Downscale with a modified Box algorithm that treats edge pixels as non-full pixels for fractional coordinates
             // Upscale with nearest neighbor sampling if over a threshold
             // Downscaling and upscaling are separated on each axis
-            const int SCALE_UP_PIXEL_THRESHOLD = 5;
+            const int SCALE_UP_PIXEL_THRESHOLD = 3;
 
 			int2 imageSize = new int2(image.Width, image.Height);
 			int2 newSize = Math2.Round(imageSize * _zoom);
