@@ -328,7 +328,7 @@ namespace Progrimage
 
 								void Undo()
 								{
-									layer?.Image.Mutate(op => op.Flip(FlipMode.Horizontal));
+									layer?.Image.Mutate(op => op.Flip(FlipMode.Vertical));
 									layer?.Changed();
 								}
 
