@@ -1,103 +1,245 @@
-﻿using Jacbo.Math2;
+using Jacbo.Math2;
 using NLua;
+using System;
 
 namespace Progrimage.LuaDefs
 {
     public class LuaLayer
 	{
-		internal LuaImage LuaImage;
-		internal Layer Layer;
+		internal LuaImage? LuaImage;
+		internal Layer? Layer;
 
 		#region Properties
-		public string name
+		public string? name
 		{
-			get => Layer.Name;
-			set => Layer.Name = value;
+			get
+			{
+				try { return Layer?.Name; }
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
+			set
+			{
+				try
+				{
+					if (Layer is null) { LuaManager.ReportError("Layer is nil"); throw new InvalidOperationException("Layer is nil"); }
+					Layer.Name = value ?? "";
+				}
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
 		}
 
-		public LuaImage image
+		public LuaImage? image
 		{
 			get => LuaImage;
 			set
 			{
-				LuaImage = value;
-				Layer.Image = LuaImage.Image;
+				try
+				{
+					if (Layer is null) { LuaManager.ReportError("Layer is nil"); throw new InvalidOperationException("Layer is nil"); }
+					if (value?.Image is null) { LuaManager.ReportError("image is nil"); throw new ArgumentNullException("image"); }
+					LuaImage = value;
+					Layer.Image = LuaImage.Image;
+				}
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
 			}
 		}
 
-		public LuaTable pos
+		public LuaTable? pos
 		{
-			get => image.pos;
-			set => image.pos = value;
+			get
+			{
+				try { return image?.pos; }
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
+			set
+			{
+				try
+				{
+					if (image is null) { LuaManager.ReportError("Layer image is nil"); throw new InvalidOperationException("Layer image is nil"); }
+					image.pos = value;
+				}
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
 		}
 
-		public LuaTable size
+		public LuaTable? size
 		{
-			get => image.size;
-			set => image.size = value;
+			get
+			{
+				try { return image?.size; }
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
+			set
+			{
+				try
+				{
+					if (image is null) { LuaManager.ReportError("Layer image is nil"); throw new InvalidOperationException("Layer image is nil"); }
+					image.size = value;
+				}
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
 		}
 
-		public int width
+		public int? width
 		{
-			get => image.width;
-			set => image.width = value;
+			get
+			{
+				try { return image?.width; }
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
+			set
+			{
+				try
+				{
+					if (image is null) { LuaManager.ReportError("Layer image is nil"); throw new InvalidOperationException("Layer image is nil"); }
+					if (value is null) { LuaManager.ReportError("width is nil"); throw new ArgumentNullException("width"); }
+					image.width = value.Value;
+				}
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
 		}
 
-		public int height
+		public int? height
 		{
-			get => image.height;
-			set => image.height = value;
+			get
+			{
+				try { return image?.height; }
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
+			set
+			{
+				try
+				{
+					if (image is null) { LuaManager.ReportError("Layer image is nil"); throw new InvalidOperationException("Layer image is nil"); }
+					if (value is null) { LuaManager.ReportError("height is nil"); throw new ArgumentNullException("height"); }
+					image.height = value.Value;
+				}
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
+		}
+
+        public int? x
+        {
+            get
+			{
+				try { return image?.x; }
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
+            set
+			{
+				try
+				{
+					if (image is null) { LuaManager.ReportError("Layer image is nil"); throw new InvalidOperationException("Layer image is nil"); }
+					if (value is null) { LuaManager.ReportError("x is nil"); throw new ArgumentNullException("x"); }
+					image.x = value.Value;
+				}
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
         }
 
-        public int x
+        public int? y
         {
-            get => image.x;
-            set => image.x = value;
-        }
-
-        public int y
-        {
-            get => image.y;
-            set => image.y = value;
+            get
+			{
+				try { return image?.y; }
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
+            set
+			{
+				try
+				{
+					if (image is null) { LuaManager.ReportError("Layer image is nil"); throw new InvalidOperationException("Layer image is nil"); }
+					if (value is null) { LuaManager.ReportError("y is nil"); throw new ArgumentNullException("y"); }
+					image.y = value.Value;
+				}
+				catch (Exception e) { LuaManager.ReportError(e); throw; }
+			}
         }
         #endregion
 
         #region Constructors
-        public LuaLayer(Layer layer)
+        public LuaLayer(Layer? layer)
 		{
+			if (layer is null)
+			{
+				Layer = null;
+				LuaImage = null;
+				return;
+			}
 			Layer = layer;
-			image = new(layer);
+			LuaImage = new LuaImage(layer);
 		}
 
-		public LuaLayer(int width, int height)
+		public LuaLayer(int? width, int? height)
 		{
-			Layer = new Layer(Program.ActiveInstance, new int2(width, height));
-			image = new(Layer);
-			Program.ActiveInstance.LayerManager.Add(Layer);
+			try
+			{
+				if (Program.ActiveInstance is null)
+				{
+					LuaManager.ReportError("No active instance");
+					Layer = null;
+					LuaImage = null;
+					return;
+				}
+				int w = Math.Max(1, width ?? 1);
+				int h = Math.Max(1, height ?? 1);
+				Layer = new Layer(Program.ActiveInstance, new int2(w, h));
+				LuaImage = new LuaImage(Layer);
+				Program.ActiveInstance.LayerManager.Add(Layer);
+			}
+			catch (Exception e)
+			{
+				LuaManager.ReportError(e);
+				Layer = null;
+				LuaImage = null;
+			}
 		}
 		#endregion
 
 		#region Public Methods
 		public void update()
 		{
-			Layer.Changed();
+			try
+			{
+				if (Layer is null) { LuaManager.ReportError("Layer is nil"); throw new InvalidOperationException("Layer is nil"); }
+				Layer.Changed();
+			}
+			catch (Exception e) { LuaManager.ReportError(e); throw; }
 		}
 
 		public void setActive()
 		{
-			Program.ActiveInstance.ActiveLayer = Layer;
+			try
+			{
+				if (Layer is null) { LuaManager.ReportError("Layer is nil"); throw new InvalidOperationException("Layer is nil"); }
+				if (Program.ActiveInstance is null) { LuaManager.ReportError("No active instance"); throw new InvalidOperationException("No active instance"); }
+				Program.ActiveInstance.ActiveLayer = Layer;
+			}
+			catch (Exception e) { LuaManager.ReportError(e); throw; }
 		}
 
 		public void dispose()
 		{
-			Layer?.Dispose();
-			LuaImage?.dispose();
-			Layer = null;
-			LuaImage = null;
+			try
+			{
+				Layer?.Dispose();
+				LuaImage?.dispose();
+				Layer = null;
+				LuaImage = null;
+			}
+			catch (Exception e) { LuaManager.ReportError(e); throw; }
 		}
 
-		public static bool operator ==(LuaLayer a, LuaLayer b) => a.Layer == b.Layer;
-		public static bool operator !=(LuaLayer a, LuaLayer b) => a.Layer != b.Layer;
+		public static bool operator ==(LuaLayer? a, LuaLayer? b)
+		{
+			if (ReferenceEquals(a, b)) return true;
+			if (a is null || b is null) return false;
+			return a.Layer == b.Layer;
+		}
+		public static bool operator !=(LuaLayer? a, LuaLayer? b) => !(a == b);
+		public override bool Equals(object? obj) => obj is LuaLayer other && this == other;
+		public override int GetHashCode() => Layer?.GetHashCode() ?? 0;
 		#endregion
 	}
 }
+
