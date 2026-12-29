@@ -730,5 +730,193 @@ namespace Progrimage.Utils
         public static int2 Max(this Rectangle rect) => new int2(rect.X + rect.Width - 1, rect.Y + rect.Height - 1);
 
         public static int2 Size(this Rectangle rect) => new int2(rect.Width, rect.Height);
+
+        /// <summary>
+        /// Applies a Gaussian blur to the region of the image covered by the stroke mask,
+        /// blending between the original and blurred image based on the mask intensity.
+        /// Ported from LockedBitmap.GaussianBlur to work with ImageSharp.
+        /// </summary>
+        public static void ApplyBlur(PositionedImage<Argb32> positionedImage, int2 maskMin, int2 maskSize, float[] mask, double radius)
+        {
+            if (radius <= 0) return;
+            var img = positionedImage.Image;
+            if (img is null) return;
+
+            int2 imagePos = positionedImage.Pos;
+
+            // Calculate overlap between stroke mask and image in image-local coordinates
+            int localOX = Math.Max(0, maskMin.X - imagePos.X);
+            int localOY = Math.Max(0, maskMin.Y - imagePos.Y);
+            int localOX2 = Math.Min(img.Width - 1, maskMin.X + maskSize.X - 1 - imagePos.X);
+            int localOY2 = Math.Min(img.Height - 1, maskMin.Y + maskSize.Y - 1 - imagePos.Y);
+            int overlapW = localOX2 - localOX + 1;
+            int overlapH = localOY2 - localOY + 1;
+
+            if (overlapW <= 0 || overlapH <= 0) return;
+
+            // Mask-local offset for the overlap
+            int maskOX = Math.Max(0, imagePos.X - maskMin.X);
+            int maskOY = Math.Max(0, imagePos.Y - maskMin.Y);
+
+            var kernel = GuassianKernel.GetKernel(radius);
+            int radiusInt = kernel.RadiusInt;
+            int width1 = img.Width - 1;
+            int height1 = img.Height - 1;
+
+            // Grow scan region to include pixels needed for kernel
+            int growTop = Math.Min(radiusInt, localOY);
+            int growBottom = Math.Min(radiusInt, height1 - localOY2);
+            int scanHeight = overlapH + growTop + growBottom;
+
+            int scanStartY = localOY - growTop;
+
+            // Temp buffer stores premultiplied RGBA: X=R*A, Y=G*A, Z=B*A, W=A
+            double4[] temp = new double4[overlapW * scanHeight];
+
+            // First pass: horizontal blur (read from source, write to temp)
+            LimitedParallel.For(0, scanHeight, y =>
+            {
+                int imageY = y + scanStartY;
+                int rowOffset = y * overlapW;
+                Span<Argb32> sourceRow = img.DangerousGetPixelRowMemory(imageY).Span;
+
+                for (int x = 0; x < overlapW; x++)
+                {
+                    int imageX = x + localOX;
+                    double4 pixel = default;
+                    double weight = 0;
+                    int kernelMax = Math.Min(radiusInt, width1 - imageX);
+
+                    for (int k = -Math.Min(imageX, radiusInt); k <= kernelMax; k++)
+                    {
+                        double f = kernel.Kernel[k + radiusInt];
+                        if (f == 0) continue;
+
+                        weight += f;
+
+                        // Read pixel and premultiply RGB by alpha
+                        Argb32 c = sourceRow[imageX + k];
+                        pixel.X += f * c.R * c.A;
+                        pixel.Y += f * c.G * c.A;
+                        pixel.Z += f * c.B * c.A;
+                        pixel.W += f * c.A;
+                    }
+
+                    if (weight != 0) temp[rowOffset + x] = pixel / weight;
+                }
+            });
+
+            // Second pass: vertical blur (read from temp, write back to temp)
+            LimitedParallel.For(0, overlapW, x =>
+            {
+                for (int y = growTop; y < overlapH + growTop; y++)
+                {
+                    int imageY = y + scanStartY;
+                    int rowOffset = y * overlapW;
+                    double4 pixel = default;
+                    double weight = 0;
+                    int kernelMax = Math.Min(radiusInt, height1 - imageY);
+
+                    for (int k = -Math.Min(imageY, radiusInt); k <= kernelMax; k++)
+                    {
+                        double f = kernel.Kernel[k + radiusInt];
+                        if (f == 0) continue;
+
+                        weight += f;
+                        pixel += temp[(y + k) * overlapW + x] * f;
+                    }
+
+                    if (weight != 0) temp[y * overlapW + x] = pixel / weight;
+                }
+            });
+
+            // Write back to image, blending with original based on mask values
+            LimitedParallel.For(0, overlapH, y =>
+            {
+                int rowOffset = (y + growTop) * overlapW;
+                Span<Argb32> row = img.DangerousGetPixelRowMemory(y + localOY).Span;
+                int maskYBase = (y + maskOY) * maskSize.X;
+
+                for (int x = 0; x < overlapW; x++)
+                {
+                    float maskValue = mask[x + maskOX + maskYBase];
+                    if (maskValue <= 0) continue;
+
+                    var pixel = temp[x + rowOffset];
+
+                    // Unpremultiply alpha
+                    byte blurredR, blurredG, blurredB, blurredA;
+                    if (pixel.W == 0)
+                    {
+                        blurredR = 0;
+                        blurredG = 0;
+                        blurredB = 0;
+                        blurredA = 0;
+                    }
+                    else
+                    {
+                        blurredR = (byte)Math.Round(pixel.X / pixel.W, MidpointRounding.AwayFromZero);
+                        blurredG = (byte)Math.Round(pixel.Y / pixel.W, MidpointRounding.AwayFromZero);
+                        blurredB = (byte)Math.Round(pixel.Z / pixel.W, MidpointRounding.AwayFromZero);
+                        blurredA = (byte)Math.Round(pixel.W, MidpointRounding.AwayFromZero);
+                    }
+
+                    ref Argb32 dst = ref row[x + localOX];
+
+                    if (maskValue >= 1)
+                    {
+                        // Fully replace with blurred pixel
+                        dst.R = blurredR;
+                        dst.G = blurredG;
+                        dst.B = blurredB;
+                        dst.A = blurredA;
+                    }
+                    else
+                    {
+                        // Blend between original and blurred based on mask intensity
+                        float invMask = 1 - maskValue;
+                        dst.R = (byte)Math.Round(dst.R * invMask + blurredR * maskValue, MidpointRounding.AwayFromZero);
+                        dst.G = (byte)Math.Round(dst.G * invMask + blurredG * maskValue, MidpointRounding.AwayFromZero);
+                        dst.B = (byte)Math.Round(dst.B * invMask + blurredB * maskValue, MidpointRounding.AwayFromZero);
+                        dst.A = (byte)Math.Round(dst.A * invMask + blurredA * maskValue, MidpointRounding.AwayFromZero);
+                    }
+                }
+            });
+        }
+
+		/// <summary>
+		/// Checks if a URI is a URL or file. The file:// scheme returns <see langword="false"/>. Use <see cref="ExtractURLFilePath(string)"/> to handle file:// URIs.
+		/// </summary>
+		/// <param name="uri">The URI.</param>
+		/// <returns><see langword="true"/> if the URI uses http:// or https:// schemes, <see langword="false"/> otherwise.</returns>
+		public static bool IsUrl(string uri)
+		{
+			if (string.IsNullOrWhiteSpace(uri))
+				return false;
+
+			if (!Uri.TryCreate(uri, UriKind.Absolute, out var uriResult))
+				return false;
+
+			return uriResult.Scheme == Uri.UriSchemeHttp || uriResult.Scheme == Uri.UriSchemeHttps;
+		}
+
+		/// <summary>
+		/// Converts a file:// URI to a local file path. No-op for any string that is not a file:// URI.
+		/// </summary>
+		/// <param name="path">The file path.</param>
+		/// <returns>The extracted file path if the provided string is a file:// scheme, otherwise returns the original string.</returns>
+		public static string ExtractURLFilePath(string path)
+		{
+			if (string.IsNullOrWhiteSpace(path))
+				return path;
+
+			if (Uri.TryCreate(path, UriKind.Absolute, out var uriResult))
+			{
+				if (uriResult.Scheme == Uri.UriSchemeFile)
+					return uriResult.LocalPath;
+			}
+
+			return path;
+		}
 	}
 }

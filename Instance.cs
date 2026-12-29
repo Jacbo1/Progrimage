@@ -60,6 +60,7 @@ namespace Progrimage
         public ITool[] DefaultTools =
         [
             new ToolBrush(),
+            new ToolBlurBrush(),
             new ToolEraser(),
 			new ToolFill(),
 			new ToolPipette(),

@@ -221,6 +221,11 @@ namespace Progrimage
             }
         }
 
+        public float[]? GetMask()
+        {
+            return _mask;
+        }
+
         public void BrushStateChanged()
         {
             if (_brushState.IsPencil)

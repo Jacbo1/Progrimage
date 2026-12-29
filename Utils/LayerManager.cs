@@ -4,6 +4,7 @@ using Color = SixLabors.ImageSharp.Color;
 using Rectangle = SixLabors.ImageSharp.Rectangle;
 using ImageSharpExtensions;
 using Progrimage.LuaDefs;
+using Progrimage.Tools;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Processing;
@@ -43,10 +44,17 @@ namespace Progrimage.Utils
                 bool cloned = false;
                 if (layer == Program.ActiveInstance.Stroke.Layer)
                 {
-                    // Draw brush stroke
                     cloned = true;
                     var img = tex.Clone();
-                    if (Program.ActiveInstance.BrushMode == BrushMode.Eraser)
+
+                    if (Program.ActiveInstance.ActiveTool is ToolBlurBrush blurBrush)
+                    {
+                        // Apply blur preview instead of colored stroke
+                        float[]? mask = Program.ActiveInstance.Stroke.GetMask();
+                        if (mask is not null)
+                            Util.ApplyBlur(img, Program.ActiveInstance.Stroke.Min, Program.ActiveInstance.Stroke.Size, mask, blurBrush.BlurRadius);
+                    }
+                    else if (Program.ActiveInstance.BrushMode == BrushMode.Eraser)
                         Program.ActiveInstance.Stroke.Erase(img);
                     else Program.ActiveInstance.Stroke.Draw(img, true);
                     tex = img;
